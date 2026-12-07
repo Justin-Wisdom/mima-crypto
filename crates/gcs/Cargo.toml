@@ -1,0 +1,14 @@
+[package]
+name = "gcs"
+version = "0.1.0"
+edition = "2021"
+description = "Ground control station simulator (link1 peer)"
+
+[dependencies]
+hex = { workspace = true }
+getrandom = "0.2"
+protocol = { path = "../protocol" }
+sm2 = { path = "../sm2" }
+sm3 = { path = "../sm3" }
+sm4 = { path = "../sm4" }
+mavlink = "0.13"

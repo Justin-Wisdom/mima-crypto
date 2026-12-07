@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天穹 基准数据 · SM3/SM4 吞吐与加速比</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="three-background" aria-hidden="true"></canvas>
+
+<header class="titlebar">
+  <div class="titlebar-brand">
+    <span class="brand-mark">穹</span>
+    <span class="brand-title">天穹 · 低空加密数据链</span>
+    <span class="brand-subtitle">SKYDOME · BENCHMARKS · SM3 / SM4 THROUGHPUT</span>
+  </div>
+  <div class="titlebar-status">
+    <span class="pill ok">● LIVE</span>
+    <span id="clock" class="mono">--:--:--</span>
+  </div>
+</header>
+
+<div id="app-shell">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">A1</span>
+      <div>
+        <div class="logo-text">控制台</div>
+        <div class="logo-sub">加密链路 · 数字孪生</div>
+      </div>
+    </div>
+    <div class="sidebar-section-label">页面</div>
+    <nav class="sidebar-nav">
+      <a href="/gcs.html"><span class="nav-icon">◈</span>地面基站</a>
+      <a href="/monitor.html"><span class="nav-icon">≋</span>实时监控</a>
+      <a class="active" href="/bench.html"><span class="nav-icon">◬</span>基准数据</a>
+    </nav>
+    <div class="sidebar-section-label">本机入口</div>
+    <div class="sidebar-foot">
+      <b>LINK · ONLINE</b>
+      树莓派加密链路
+    </div>
+  </aside>
+
+  <main id="content">
+  <section class="page-section active">
+
+    <div class="page-head">
+      <h1>基准数据 · 真实跑分</h1>
+      <div class="plat-sw" id="plat-sw">
+        <button class="swb active" data-plat="x86_64">x86_64 工作站</button>
+        <button class="swb" data-plat="arm64">ARM64 树莓派 4B</button>
+      </div>
+    </div>
+
+    <!-- 第一行：吞吐对比图（全宽） -->
+    <section class="panel">
+      <div class="panel-head"><h2>吞吐对比</h2><span class="muted" style="font-size:11.5px" id="bench-scope"></span></div>
+      <div class="switch">
+      <div class="sw">
+        <button class="swb active" data-view="sm4">SM4 吞吐</button>
+        <button class="swb" data-view="sm3">SM3 吞吐</button>
+      </div>
+
+      <div class="view on" data-view="sm4">
+        <div class="map-fit">
+          <canvas id="cvSm4" class="chart-canvas" width="1200" height="400"></canvas>
+          <div class="legend">
+            <span style="color:#9AA3AF"><i style="background:#9AA3AF"></i>基线（查表）</span>
+            <span style="color:#22D3EE"><i style="background:#22D3EE"></i>优化（SIMD）</span>
+            <span style="color:#F5D547"><i style="background:#F5D547"></i>GmSSL</span>
+            <span class="muted" style="margin-left:auto">MiB/s · 横轴为批处理块数</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" data-view="sm3">
+        <div class="map-fit">
+          <canvas id="cvSm3" class="chart-canvas" width="1200" height="400"></canvas>
+          <div class="legend">
+            <span style="color:#22D3EE"><i style="background:#22D3EE"></i>Rust（本项目）</span>
+            <span style="color:#F5D547"><i style="background:#F5D547"></i>GmSSL</span>
+            <span class="muted" style="margin-left:auto">MiB/s</span>
+          </div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- 第二行：三张统计卡 -->
+    <div class="dash-grid2 bench-cards">
+      <section class="panel">
+        <div class="panel-head"><h2>数据来源</h2></div>
+        <div class="krow"><span>样本行数</span><b id="b-count">—</b></div>
+        <div class="krow"><span>平台</span><b id="b-plat">—</b></div>
+        <div class="krow"><span>出处</span><b class="mono" style="font-size:11px">criterion-summary.csv</b></div>
+        <div class="krow" style="display:block"><span>测试机</span>
+          <div id="b-host" class="mono" style="font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all;white-space:normal">—</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>SM4 加速比</h2><span class="muted" style="font-size:11px">1024 块批处理</span></div>
+        <div class="kpi" id="b-speed" style="margin:2px 0 10px">—</div>
+        <div class="krow"><span>基线（查表）</span><b id="b-sm4-base">—</b></div>
+        <div class="krow"><span>优化（SIMD）</span><b id="b-sm4-opt">—</b></div>
+        <div class="krow"><span>GmSSL 对照</span><b id="b-sm4-gm">—</b></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>SM3 对比</h2><span class="muted" style="font-size:11px">Rust vs GmSSL</span></div>
+        <div class="krow"><span>1 KiB · Rust</span><b id="b-sm3-r1">—</b></div>
+        <div class="krow"><span>1 KiB · GmSSL</span><b id="b-sm3-g1">—</b></div>
+        <div class="krow"><span>64 KiB · Rust</span><b id="b-sm3-r64">—</b></div>
+        <div class="krow"><span>64 KiB · GmSSL</span><b id="b-sm3-g64">—</b></div>
+        <div class="krow"><span>结论</span><b id="b-sm3-verdict">—</b></div>
+      </section>
+    </div>
+
+    <!-- 第三行：原始数据表（全宽） -->
+    <section class="panel" style="margin-top:14px">
+      <div class="panel-head"><h2>原始数据表</h2><span class="muted" style="font-size:11.5px" id="b-table-scope"></span></div>
+      <div style="overflow:auto">
+        <table id="b-table">
+          <thead><tr><th>crate</th><th>实现</th><th>批块数</th><th style="text-align:right">median ns</th><th style="text-align:right">MiB/s</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </section>
+  </main>
+</div>
+
+<style>
+  .plat-sw{display:flex;gap:6px}
+  .bench-cards{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+  #b-table{width:100%;border-collapse:collapse;font-size:12px}
+  #b-table th{color:#22D3EE;text-align:left;font:600 10.5px Consolas,monospace;letter-spacing:1px;text-transform:uppercase;padding:6px 10px;border-bottom:1px solid rgba(34,211,238,.3)}
+  #b-table td{padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--text)}
+  #b-table tbody tr:hover{background:rgba(34,211,238,.06)}
+  #b-table td:nth-child(4),#b-table td:nth-child(5){text-align:right;font-family:Consolas,monospace}
+  @media (max-width:1100px){.bench-cards{grid-template-columns:1fr}}
+</style>
+
+<script src="/three.min.js"></script>
+<script src="/bg.js"></script>
+<script src="/app.js"></script>
+<script src="/bench.js"></script>
+</body>
+</html>

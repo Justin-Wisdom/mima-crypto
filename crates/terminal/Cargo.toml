@@ -1,0 +1,15 @@
+[package]
+name = "terminal"
+version = "0.1.0"
+edition = "2021"
+description = "UAV terminal agent: MAVLink bridge + crypto layer (runs on Raspberry Pi 4B / ARM64)"
+
+[dependencies]
+hex = { workspace = true }
+getrandom = "0.2"
+protocol = { path = "../protocol" }
+keymgmt = { path = "../keymgmt" }
+sm2 = { path = "../sm2" }
+sm3 = { path = "../sm3" }
+sm4 = { path = "../sm4" }
+mavlink = "0.13"

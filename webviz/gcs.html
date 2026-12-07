@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天穹 地面基站大屏 · 解密 / 拦截 / 轨迹</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="three-background" aria-hidden="true"></canvas>
+
+<header class="titlebar">
+  <div class="titlebar-brand">
+    <span class="brand-mark">穹</span>
+    <span class="brand-title">天穹 · 低空加密数据链</span>
+    <span class="brand-subtitle">SKYDOME · GROUND STATION · DECRYPT &amp; TRACK</span>
+  </div>
+  <div class="titlebar-status">
+    <span class="pill ok">● LIVE</span>
+    <span id="clock" class="mono">--:--:--</span>
+  </div>
+</header>
+
+<div id="app-shell">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">A1</span>
+      <div>
+        <div class="logo-text">控制台</div>
+        <div class="logo-sub">加密链路 · 数字孪生</div>
+      </div>
+    </div>
+    <div class="sidebar-section-label">页面</div>
+    <nav class="sidebar-nav">
+      <a class="active" href="/gcs.html"><span class="nav-icon">◈</span>地面基站</a>
+      <a href="/monitor.html"><span class="nav-icon">≋</span>实时监控</a>
+      <a href="/bench.html"><span class="nav-icon">◬</span>基准数据</a>
+    </nav>
+    <div class="sidebar-section-label">本机服务端口</div>
+    <div class="port-list">
+      <div class="port"><b>UDP 9600</b><span>遥测解密监听</span></div>
+      <div class="port"><b>TCP 9601</b><span>SM2 双向认证</span></div>
+      <div class="port"><b>UDP 14550</b><span>QGC 命令入口</span></div>
+      <div class="port"><b>UDP 9602</b><span>C2 加密下发 →</span></div>
+    </div>
+    <div class="sidebar-foot">
+      <b>LINK · ONLINE</b>
+      树莓派加密链路
+    </div>
+  </aside>
+
+  <main id="content">
+  <section class="page-section active">
+
+    <div class="page-head">
+      <h1>地面基站大屏 · 解密监听与轨迹</h1>
+      <div class="ph-status">
+        <span class="st off" id="st-live">● 链路检测…</span>
+        <span class="pill" id="st-auth">待认证</span>
+        <span class="pill" id="st-tel">待命</span>
+        <span class="pill" id="st-atk">待测</span>
+        <span class="st" id="st-cloud">云端 —</span>
+        <span class="st" id="st-c2">C2 待命</span>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <section class="panel panel-flex">
+        <div class="panel-head"><h2>链路全景</h2></div>
+        <div class="switch">
+        <div class="sw">
+          <button class="swb active" data-view="topo">链路拓扑</button>
+          <button class="swb" data-view="track">飞行轨迹</button>
+          <button class="swb" data-view="wire">抓包</button>
+        </div>
+
+        <div class="view on" data-view="topo">
+          <div class="topo-wrap">
+          <style>
+            .act-bar{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+            .act-bar-label{font-size:11px;color:#7C93B0;letter-spacing:2px;margin-right:2px}
+            .act-chip{cursor:pointer;border:1px solid rgba(86,130,180,.35);background:rgba(9,16,30,.8);color:#A9BED8;font-size:12px;padding:5px 13px;border-radius:999px;transition:all .2s;font-family:inherit}
+            .act-chip:hover{border-color:#22D3EE;color:#EAF2FF}
+            .act-chip.on{background:rgba(34,211,238,.16);border-color:#22D3EE;color:#22D3EE;box-shadow:0 0 12px rgba(34,211,238,.35)}
+            #cvTopo .tp-dim{transition:opacity .35s}
+            #cvTopo[data-act] .tp-dim{opacity:.08}
+            #cvTopo[data-act] .tp-dim.on{opacity:1}
+            /* 面板随右列等高撑满：拓扑/轨迹垂直居中，抓包视图填满 */
+            .panel-flex{display:flex;flex-direction:column}
+            .panel-flex>.panel-head{flex:none}
+            .panel-flex>.switch{flex:1;min-height:0}
+            .panel-flex .view.on{flex:1;min-height:0}
+            .panel-flex .view.on[data-view="topo"]{display:flex;flex-direction:column}
+            .panel-flex .topo-wrap{flex:1;min-height:0}
+            .panel-flex .topo-wrap>svg{height:100%}
+            .panel-flex .view.on[data-view="track"]{display:flex;flex-direction:column}
+            .panel-flex .map-fit{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+            .panel-flex .map-fit>#cvTrack{height:auto;max-height:100%;width:100%}
+            .panel-flex .view.on[data-view="wire"]{display:flex;flex-direction:column}
+            .panel-flex .view.on[data-view="wire"]>.hexbox{flex:1}
+            /* 布局：左列 = 链路全景 + 事件流（事件流填掉下方空白），右列 = 状态面板跨两行，
+               云端·解封回放移到底部全宽（数据行不再折行）。显式定位，避免锁行元素的
+               自动布局把跨行面板挤进第 1 列 */
+            .dash-grid{grid-template-columns:minmax(0,2.15fr) minmax(320px,1fr);grid-template-rows:minmax(0,1fr) auto}
+            .dash-grid>*:nth-child(1){grid-area:1/1}
+            .dash-grid>.gcs-right{grid-area:1/2/3/3}
+            .dash-grid>*:nth-child(3){grid-area:2/1}
+            @media (max-width:1180px){
+              .dash-grid{grid-template-columns:1fr;grid-template-rows:none}
+              .dash-grid>*:nth-child(1),.dash-grid>.gcs-right,.dash-grid>*:nth-child(3){grid-area:auto}
+              .dash-grid>.gcs-right{position:static;max-height:none;overflow:visible}
+            }
+            /* 云端·解封回放：全宽面板的数据排布 */
+            .cloud-panel{padding:16px 18px}
+            .cloud-grid{gap:10px 30px}
+            .cloud-grid .span3{grid-column:1/-1}
+            .cloud-comp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+            .ccell{border:1px solid rgba(167,139,250,.35);background:rgba(167,139,250,.08);border-radius:10px;padding:10px 14px;transition:all .2s}
+            .ccell:hover{border-color:rgba(167,139,250,.6);background:rgba(167,139,250,.13)}
+            .ccell span{display:block;font-size:10.5px;color:#A9BED8;letter-spacing:.04em}
+            .ccell b{display:block;margin-top:4px;font:600 16px Consolas,monospace;color:#EAF2FF;font-variant-numeric:tabular-nums}
+            /* 右列长面板：吸顶悬浮 + 内部独立滚动——按 C2 按钮时左列轨迹始终可见 */
+            .gcs-right{position:sticky;top:12px;align-self:start;
+              max-height:calc(100vh - 26px);overflow-y:auto;overscroll-behavior:contain;
+              scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.35) transparent}
+            .gcs-right::-webkit-scrollbar{width:6px}
+            .gcs-right::-webkit-scrollbar-thumb{background:rgba(34,211,238,.3);border-radius:3px}
+            .gcs-right::-webkit-scrollbar-thumb:hover{background:rgba(34,211,238,.55)}
+            .gcs-right::-webkit-scrollbar-track{background:transparent}
+          </style>
+          <svg id="cvTopo" viewBox="0 0 980 560" preserveAspectRatio="xMidYMid meet" aria-label="加密链路拓扑">
+            <defs>
+              <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#22D3EE" stop-opacity=".25"/>
+                <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+              </radialGradient>
+              <pattern id="tpDots" width="26" height="26" patternUnits="userSpaceOnUse">
+                <circle cx="1.4" cy="1.4" r="1.4" fill="rgba(86,130,180,.09)"/>
+              </pattern>
+              <filter id="tpShadow" x="-20%" y="-20%" width="140%" height="150%">
+                <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#000000" flood-opacity=".45"/>
+              </filter>
+              <filter id="pkGlow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="2.2" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <linearGradient id="cardGreen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#34D399" stop-opacity=".15"/><stop offset="100%" stop-color="#34D399" stop-opacity=".03"/>
+              </linearGradient>
+              <linearGradient id="cardCyan" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#22D3EE" stop-opacity=".15"/><stop offset="100%" stop-color="#22D3EE" stop-opacity=".03"/>
+              </linearGradient>
+              <linearGradient id="cardViolet" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#A78BFA" stop-opacity=".15"/><stop offset="100%" stop-color="#A78BFA" stop-opacity=".03"/>
+              </linearGradient>
+              <linearGradient id="cardAmber" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#F5D547" stop-opacity=".15"/><stop offset="100%" stop-color="#F5D547" stop-opacity=".03"/>
+              </linearGradient>
+              <linearGradient id="cardRed" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#E23B4E" stop-opacity=".15"/><stop offset="100%" stop-color="#E23B4E" stop-opacity=".03"/>
+              </linearGradient>
+              <linearGradient id="ge1" gradientUnits="userSpaceOnUse" x1="160" y1="0" x2="225" y2="0">
+                <stop offset="0" stop-color="#34D399" stop-opacity=".25"/><stop offset="1" stop-color="#34D399" stop-opacity="1"/>
+              </linearGradient>
+              <linearGradient id="ge2" gradientUnits="userSpaceOnUse" x1="365" y1="0" x2="465" y2="0">
+                <stop offset="0" stop-color="#22D3EE" stop-opacity=".25"/><stop offset="1" stop-color="#22D3EE" stop-opacity="1"/>
+              </linearGradient>
+              <linearGradient id="ge3" gradientUnits="userSpaceOnUse" x1="545" y1="0" x2="655" y2="0">
+                <stop offset="0" stop-color="#A78BFA" stop-opacity=".25"/><stop offset="1" stop-color="#A78BFA" stop-opacity="1"/>
+              </linearGradient>
+              <linearGradient id="ge4" gradientUnits="userSpaceOnUse" x1="785" y1="0" x2="830" y2="0">
+                <stop offset="0" stop-color="#F5D547" stop-opacity=".25"/><stop offset="1" stop-color="#F5D547" stop-opacity="1"/>
+              </linearGradient>
+              <marker id="aGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#34D399"/></marker>
+              <marker id="aCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#22D3EE"/></marker>
+              <marker id="aViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#A78BFA"/></marker>
+              <marker id="aAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F5D547"/></marker>
+              <linearGradient id="ge5" gradientUnits="userSpaceOnUse" x1="465" y1="0" x2="365" y2="0">
+                <stop offset="0" stop-color="#FB923C" stop-opacity=".25"/><stop offset="1" stop-color="#FB923C" stop-opacity="1"/>
+              </linearGradient>
+              <marker id="aOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#FB923C"/></marker>
+            </defs>
+            <style>
+              .tp-base{fill:none;stroke-width:5;stroke-linecap:round;opacity:.13}
+              .tp-flow{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-dasharray:2 8;animation:tpDash 1s linear infinite}
+              .tp-slow{animation-duration:1.6s}
+              @keyframes tpDash{to{stroke-dashoffset:-20}}
+              .tp-card{stroke-width:1.2}
+              .tp-name{fill:#EAF2FF;font:600 13px "Segoe UI","Microsoft YaHei",sans-serif}
+              .tp-sub{fill:#7C93B0;font:10px Consolas,monospace}
+              .tp-hub-sub{fill:#38BDF8;font:10px Consolas,monospace}
+              .tp-pill-t{font:10.5px Consolas,"Microsoft YaHei",monospace}
+              .tp-icon{font:13px/1 sans-serif}
+              .tp-spin{transform-origin:505px 214px;animation:tpSpin 16s linear infinite}
+              .tp-spin-r{transform-origin:505px 214px;animation:tpSpinR 26s linear infinite}
+              @keyframes tpSpin{to{transform:rotate(360deg)}}
+              @keyframes tpSpinR{to{transform:rotate(-360deg)}}
+              .tp-pulse{animation:tpPulse 2.6s ease-in-out infinite}
+              @keyframes tpPulse{0%,100%{opacity:.55}50%{opacity:1}}
+            </style>
+            <rect width="980" height="560" fill="url(#tpDots)"/>
+
+            <!-- ② SITL -> terminal (明文遥测段) -->
+            <g class="tp-dim act2">
+              <path class="tp-base" stroke="#34D399" d="M160 214 H225"/>
+              <path id="te1" class="tp-flow tp-slow" stroke="url(#ge1)" marker-start="url(#aGreen)" marker-end="url(#aGreen)" d="M160 214 H225"/>
+              <g filter="url(#pkGlow)"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#te1"/></animateMotion><circle r="3.2" fill="#34D399"/></g>
+              <circle cx="160" cy="214" r="2.6" fill="#34D399"/><circle cx="225" cy="214" r="2.6" fill="#34D399"/>
+              <rect x="142" y="40" width="100" height="20" rx="10" fill="rgba(4,10,20,.9)" stroke="#34D399" stroke-opacity=".5"/>
+              <text x="192" y="53.5" text-anchor="middle" class="tp-pill-t" fill="#34D399">MAVLink 明文</text>
+            </g>
+
+            <!-- ①② terminal -> GCS (遥测下行 SM4-GCM) -->
+            <g class="tp-dim act1 act2 act6">
+              <path class="tp-base" stroke="#22D3EE" d="M365 211 C398 197 432 197 465 211"/>
+              <path id="te2" class="tp-flow" stroke="url(#ge2)" marker-end="url(#aCyan)" d="M365 211 C398 197 432 197 465 211"/>
+              <g filter="url(#pkGlow)"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#te2"/></animateMotion><circle r="3.6" fill="#22D3EE"/></g>
+              <g filter="url(#pkGlow)" opacity=".75"><animateMotion dur="1.8s" begin=".9s" repeatCount="indefinite"><mpath href="#te2"/></animateMotion><circle r="3.6" fill="#22D3EE"/></g>
+              <circle cx="365" cy="211" r="2.6" fill="#22D3EE"/><circle cx="465" cy="211" r="2.6" fill="#22D3EE"/>
+              <text x="415" y="192" text-anchor="middle" style="fill:#22D3EE;font:9.5px Consolas,monospace">遥测 ▶</text>
+            </g>
+
+            <!-- ⑦ GCS -> terminal (命令上行 C2 SM4-GCM) -->
+            <g class="tp-dim act7 act6">
+              <path class="tp-base" stroke="#FB923C" d="M465 217 C432 231 398 231 365 217"/>
+              <path id="te5" class="tp-flow" stroke="url(#ge5)" marker-end="url(#aOrange)" d="M465 217 C432 231 398 231 365 217"/>
+              <g filter="url(#pkGlow)"><animateMotion dur="1.8s" begin=".5s" repeatCount="indefinite"><mpath href="#te5"/></animateMotion><circle r="3.2" fill="#FB923C"/></g>
+              <circle cx="465" cy="217" r="2.6" fill="#FB923C"/><circle cx="365" cy="217" r="2.6" fill="#FB923C"/>
+              <text x="415" y="240" text-anchor="middle" style="fill:#FB923C;font:9.5px Consolas,monospace">◀ 命令</text>
+            </g>
+
+            <!-- ③ GCS -> cloud (混合封装) -->
+            <g class="tp-dim act3 act6">
+              <path class="tp-base" stroke="#A78BFA" d="M545 214 H655"/>
+              <path id="te3" class="tp-flow" stroke="url(#ge3)" marker-end="url(#aViolet)" d="M545 214 H655"/>
+              <g filter="url(#pkGlow)"><animateMotion dur="1.8s" begin=".4s" repeatCount="indefinite"><mpath href="#te3"/></animateMotion><circle r="3.2" fill="#A78BFA"/></g>
+              <circle cx="545" cy="214" r="2.6" fill="#A78BFA"/><circle cx="655" cy="214" r="2.6" fill="#A78BFA"/>
+              <rect x="566" y="40" width="68" height="20" rx="10" fill="rgba(4,10,20,.9)" stroke="#A78BFA" stroke-opacity=".55"/>
+              <text x="600" y="53.5" text-anchor="middle" class="tp-pill-t" fill="#A78BFA">混合封装</text>
+            </g>
+
+            <!-- ④ cloud -> user (解封回放) -->
+            <g class="tp-dim act4 act6">
+              <path class="tp-base" stroke="#F5D547" d="M785 214 H830"/>
+              <path id="te4" class="tp-flow" stroke="url(#ge4)" marker-end="url(#aAmber)" d="M785 214 H830"/>
+              <g filter="url(#pkGlow)"><animateMotion dur="1.5s" repeatCount="indefinite"><mpath href="#te4"/></animateMotion><circle r="3.2" fill="#F5D547"/></g>
+              <circle cx="785" cy="214" r="2.6" fill="#F5D547"/><circle cx="830" cy="214" r="2.6" fill="#F5D547"/>
+              <rect x="773" y="40" width="68" height="20" rx="10" fill="rgba(4,10,20,.9)" stroke="#F5D547" stroke-opacity=".55"/>
+              <text x="807" y="53.5" text-anchor="middle" class="tp-pill-t" fill="#F5D547">解封回放</text>
+            </g>
+
+            <!-- ⑤ attacker -> GCS (被拦截) -->
+            <g class="tp-dim act5 act6">
+              <path class="tp-base" stroke="#E23B4E" d="M340 478 C375 470 418 316 452 264"/>
+              <path class="tp-flow tp-slow" stroke="#E23B4E" style="stroke-dasharray:4 6" d="M340 478 C375 470 418 316 452 264"/>
+              <circle cx="396" cy="388" r="9" fill="rgba(4,10,20,.9)" stroke="#E23B4E" stroke-opacity=".7"/>
+              <text x="396" y="392.5" text-anchor="middle" style="fill:#E23B4E;font:700 11px sans-serif">✕</text>
+            </g>
+
+            <!-- GCS hub（全程常亮，雷达扫描） -->
+            <circle cx="505" cy="214" r="105" fill="url(#hubGlow)" class="tp-pulse"/>
+            <g class="tp-spin">
+              <path d="M505 214 L505 150 A64 64 0 0 1 550.3 168.7 Z" fill="rgba(34,211,238,.12)"/>
+              <circle cx="505" cy="214" r="50" fill="none" stroke="#2FB6D9" stroke-width="1" stroke-dasharray="4 7" opacity=".8"/>
+            </g>
+            <g class="tp-spin-r"><circle cx="505" cy="214" r="64" fill="none" stroke="#2FB6D9" stroke-width="1" stroke-dasharray="2 10" opacity=".35"/></g>
+            <path d="M505 140 V150 M505 278 V288 M431 214 H441 M569 214 H579" stroke="#2FB6D9" stroke-width="1.4" opacity=".5"/>
+            <circle cx="505" cy="214" r="36" fill="url(#cardCyan)" stroke="#22D3EE" stroke-width="1.6"/>
+            <text x="505" y="219.5" text-anchor="middle" style="fill:#22D3EE;font:700 13px Consolas,monospace">GCS</text>
+            <text x="505" y="296" text-anchor="middle" class="tp-name">地面基站 · 本机</text>
+            <text x="505" y="313" text-anchor="middle" class="tp-hub-sub" id="hub-count">等待遥测数据…</text>
+
+            <!-- node cards -->
+            <g class="tp-dim act2">
+              <rect class="tp-card" x="20" y="185" width="140" height="58" rx="12" stroke="#34D399" fill="url(#cardGreen)" filter="url(#tpShadow)"/>
+              <rect x="27" y="196" width="3" height="36" rx="1.5" fill="#34D399"/>
+              <circle cx="47" cy="214" r="14" fill="#34D399" opacity=".92"/>
+              <circle cx="47" cy="214" r="17.5" fill="none" stroke="#34D399" stroke-opacity=".35"/>
+              <text x="47" y="218.5" text-anchor="middle" class="tp-icon" fill="#06251B">✈</text>
+              <text x="72" y="209" class="tp-name">PX4 SITL</text>
+              <text x="72" y="226" class="tp-sub">仿真飞控 · .8.167</text>
+              <circle cx="150" cy="195" r="3" fill="#34D399" class="tp-pulse"/>
+            </g>
+            <g class="tp-dim act1 act2 act7">
+              <rect class="tp-card" x="225" y="185" width="140" height="58" rx="12" stroke="#22D3EE" fill="url(#cardCyan)" filter="url(#tpShadow)"/>
+              <rect x="232" y="196" width="3" height="36" rx="1.5" fill="#22D3EE"/>
+              <circle cx="252" cy="214" r="14" fill="#22D3EE" opacity=".92"/>
+              <circle cx="252" cy="214" r="17.5" fill="none" stroke="#22D3EE" stroke-opacity=".35"/>
+              <text x="252" y="219" text-anchor="middle" class="tp-icon" fill="#062029">⬢</text>
+              <text x="277" y="209" class="tp-name">terminal</text>
+              <text x="277" y="226" class="tp-sub">树莓派 · .8.228</text>
+              <circle cx="355" cy="195" r="3" fill="#22D3EE" class="tp-pulse"/>
+            </g>
+            <g class="tp-dim act3 act4">
+              <rect class="tp-card" x="655" y="185" width="130" height="58" rx="12" stroke="#A78BFA" fill="url(#cardViolet)" filter="url(#tpShadow)"/>
+              <rect x="662" y="196" width="3" height="36" rx="1.5" fill="#A78BFA"/>
+              <circle cx="682" cy="214" r="14" fill="#A78BFA" opacity=".92"/>
+              <circle cx="682" cy="214" r="17.5" fill="none" stroke="#A78BFA" stroke-opacity=".35"/>
+              <text x="682" y="218.5" text-anchor="middle" class="tp-icon" fill="#1B1230">☁</text>
+              <text x="707" y="209" class="tp-name">cloud</text>
+              <text x="707" y="226" class="tp-sub">不可信云平台</text>
+            </g>
+            <g class="tp-dim act4">
+              <rect class="tp-card" x="830" y="185" width="130" height="58" rx="12" stroke="#F5D547" fill="url(#cardAmber)" filter="url(#tpShadow)"/>
+              <rect x="837" y="196" width="3" height="36" rx="1.5" fill="#F5D547"/>
+              <circle cx="857" cy="214" r="14" fill="#F5D547" opacity=".92"/>
+              <circle cx="857" cy="214" r="17.5" fill="none" stroke="#F5D547" stroke-opacity=".35"/>
+              <text x="857" y="218.5" text-anchor="middle" class="tp-icon" fill="#2B2307">◉</text>
+              <text x="882" y="209" class="tp-name">user</text>
+              <text x="882" y="226" class="tp-sub">授权用户</text>
+            </g>
+            <g class="tp-dim act5">
+              <rect class="tp-card" x="240" y="478" width="200" height="58" rx="12" stroke="#E23B4E" fill="url(#cardRed)" filter="url(#tpShadow)"/>
+              <rect x="247" y="489" width="3" height="36" rx="1.5" fill="#E23B4E"/>
+              <circle cx="267" cy="507" r="14" fill="#E23B4E" opacity=".92"/>
+              <circle cx="267" cy="507" r="17.5" fill="none" stroke="#E23B4E" stroke-opacity=".35"/>
+              <text x="267" y="511.5" text-anchor="middle" class="tp-icon" fill="#2B0A10">⚠</text>
+              <text x="292" y="502" class="tp-name">attacker</text>
+              <text x="292" y="519" class="tp-sub">重放/篡改/伪造 · 拦截 3/3</text>
+            </g>
+            <script>
+              setInterval(function(){
+                var hc=document.getElementById('hub-count'), n=document.getElementById('tel-n'), r=document.getElementById('tel-rej');
+                function f(x){var v=parseInt(String(x).replace(/,/g,''),10);return isNaN(v)?'0':v.toLocaleString('en-US');}
+                if(hc&&n) hc.textContent='已解密 '+f(n.textContent)+' 条 · 拒绝 '+f(r?r.textContent:'0');
+                },2000);
+            </script>
+          </svg>
+
+          <div class="act-bar">
+            <span class="act-bar-label">演示动线</span>
+            <button class="act-chip" data-act="1">① 双向认证</button>
+            <button class="act-chip" data-act="2">② 加密遥测</button>
+            <button class="act-chip" data-act="3">③ 视频上云</button>
+            <button class="act-chip" data-act="4">④ 用户回放</button>
+            <button class="act-chip" data-act="5">⑤ 攻击拦截</button>
+            <button class="act-chip" data-act="6">⑥ 抓包密文</button>
+            <button class="act-chip" data-act="7">⑦ 指令上行</button>
+            <button class="act-chip on" data-act="">全程视图</button>
+          </div>
+          <script>
+          (function(){
+            var svg=document.getElementById('cvTopo');
+            var chips=Array.prototype.slice.call(document.querySelectorAll('.act-chip'));
+            function apply(n){
+              if(n){svg.setAttribute('data-act',n);}else{svg.removeAttribute('data-act');}
+              Array.prototype.forEach.call(svg.querySelectorAll('.tp-dim'),function(el){
+                el.classList.toggle('on', !n || el.classList.contains('act'+n));
+              });
+              chips.forEach(function(c){c.classList.toggle('on', c.dataset.act===String(n||''));});
+            }
+            chips.forEach(function(c){
+              c.addEventListener('click',function(){
+                var a=c.dataset.act, cur=svg.getAttribute('data-act')||'';
+                apply(a===cur?'':a);
+              });
+            });
+          })();
+          </script>
+          </div>
+        </div>
+
+        <div class="view" data-view="track">
+          <div class="map-fit">
+            <canvas id="cvTrack" class="plot" width="900" height="360" title="点击地图 → 经加密链路定点飞行（DO_REPOSITION）"></canvas>
+            <div class="legend">
+              <span style="color:#F5D547"><i style="background:#F5D547"></i>定点目标</span>
+              <span class="muted">🖱 点击地图定点飞行（C2 加密下发）</span>
+              <span style="color:#22D3EE"><i style="background:#22D3EE"></i>解密轨迹</span>
+              <span style="color:#38BDF8"><i style="background:#38BDF8"></i>当前位置</span>
+              <span style="color:#7C93B0"><i style="background:#7C93B0"></i>起点</span>
+              <span class="muted" style="margin-left:auto">点数 <b id="trk-n" class="mono">0</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="view" data-view="wire">
+          <div class="hexbox" id="wire-hex" style="flex:1;max-height:none;height:auto;margin:0">等待首条密文…</div>
+        </div>
+        </div>
+      </section>
+
+      <section class="panel gcs-right">
+        <div class="panel-head"><h2>双向身份认证</h2></div>
+        <div class="kpi" id="auth-big">—</div>
+        <div class="krow"><span>link1 协商</span><b id="a-kex" class="muted">待命</b></div>
+        <div class="krow"><span>终端连接</span><b id="a-conn" class="muted">—</b></div>
+        <div class="krow"><span>SM2 挑战应答</span><b id="a-chal" class="muted">—</b></div>
+
+        <div class="panel-head" style="margin-top:22px"><h2>加密遥测链路</h2></div>
+        <div class="kpi"><span id="tel-n">0</span><small> 条已解密</small></div>
+        <div class="bar"><i id="tel-bar"></i></div>
+        <div class="krow"><span>终端已转发</span><b id="tel-fwd">0</b></div>
+        <div class="krow"><span>地面站拒绝</span><b id="tel-rej" class="ok">0</b></div>
+        <div class="krow"><span>最新读数</span><b id="tel-last" class="mono muted">—</b></div>
+
+        <div class="panel-head" style="margin-top:22px"><h2>攻击拦截</h2><span class="kpi" style="font-size:20px"><span id="atk-n">0</span> / 3</span></div>
+        <div class="krow"><span>重放</span><b id="atk-replay" class="muted">—</b></div>
+        <div class="krow"><span>篡改</span><b id="atk-tamper" class="muted">—</b></div>
+        <div class="krow"><span>伪造</span><b id="atk-forge" class="muted">—</b></div>
+
+        <div class="panel-head" style="margin-top:22px"><h2>飞行控制 · C2 加密通道</h2></div>
+        <style>
+          .c2-hud-cap{margin-top:12px;border-top:1px solid rgba(86,130,180,.2);padding-top:11px;font-size:10px;color:#7C93B0;letter-spacing:2px;display:flex;align-items:center;gap:6px}
+          .c2-hud-cap i{width:6px;height:6px;border-radius:50%;background:#34D399;box-shadow:0 0 8px #34D399;display:inline-block}
+          .c2-hud{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+          .c2-hud .hcell{padding:7px 4px;border:1px solid rgba(86,130,180,.28);border-radius:9px;background:rgba(4,10,20,.55);text-align:center;min-width:0}
+          .c2-hud .hcell span{display:block;font-size:10px;color:#7C93B0;letter-spacing:.04em;white-space:nowrap}
+          .c2-hud .hcell b{display:block;font:600 15px Consolas,monospace;color:#EAF2FF;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .c2-hud .hcell b.bad{color:#E23B4E}
+          .c2-hud .hcell small{font-size:9.5px;color:#7C93B0;margin-left:2px}
+          .c2-ctrl{margin-top:10px}
+          .c2-alt{display:flex;align-items:center;gap:8px;font-size:12px;color:#A9BED8;margin:10px 0}
+          .c2-alt input{width:70px;background:rgba(4,10,20,.8);border:1px solid rgba(86,130,180,.4);border-radius:8px;color:#EAF2FF;padding:5px 8px;font:12px Consolas,monospace}
+          .c2-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+          .c2b{cursor:pointer;border:1px solid rgba(86,130,180,.4);background:rgba(9,16,30,.9);color:#EAF2FF;border-radius:10px;padding:10px 12px;text-align:left;font:600 13px "Microsoft YaHei",sans-serif;transition:all .15s}
+          .c2b small{display:block;font:10px Consolas,monospace;color:#7C93B0;margin-top:2px}
+          .c2b:hover:not(:disabled){border-color:#22D3EE;transform:translateY(-1px)}
+          .c2b:disabled{opacity:.45;cursor:not-allowed}
+          .c2b.arm{border-color:rgba(34,211,238,.6);background:rgba(34,211,238,.12)}
+          .c2b.danger{border-color:rgba(226,59,78,.5);background:rgba(226,59,78,.08)}
+          .c2-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+          .c2b.mode{padding:8px 4px;text-align:center;font-size:12px}
+          .c2b.kill{grid-column:1/-1;border-color:rgba(226,59,78,.7);background:rgba(226,59,78,.14);color:#FF6B7A;margin-top:8px;text-align:center}
+          .c2-msg{margin-top:9px;font:11px Consolas,monospace;color:#7C93B0;min-height:14px;word-break:break-all}
+          .c2-msg.ok{color:#34D399}
+          .c2-msg.bad{color:#E23B4E}
+        </style>
+        <div class="c2-hud-cap"><i></i>解密遥测回显 · SM4-GCM 链路①</div>
+        <div class="c2-hud" title="数据来自链路①解密遥测（ATTITUDE / GLOBAL_POSITION_INT / SYS_STATUS），非明文旁路">
+          <div class="hcell" title="相对高度 = GLOBAL_POSITION_INT.relative_alt（相对起飞点）；鼠标悬停查看海拔"><span>高度·相对</span><b id="hud-alt">—</b><small>m</small></div>
+          <div class="hcell" title="地速由 vx/vy（cm/s）合成"><span>地速</span><b id="hud-spd">—</b><small>m/s</small></div>
+          <div class="hcell" title="航向来自 GLOBAL_POSITION_INT.hdg（罗盘）优先，ATTITUDE.yaw 兜底"><span>航向</span><b id="hud-yaw">—</b><small>°</small></div>
+          <div class="hcell"><span>滚转/俯仰</span><b id="hud-att">—</b><small>°</small></div>
+          <div class="hcell"><span>电量</span><b id="hud-bat">—</b><small>%</small></div>
+        </div>
+        <div class="c2-ctrl">
+          <div class="krow"><span>通道</span><b id="c2-state" class="muted">待命</b></div>
+          <div class="krow"><span>已加密下发</span><b id="c2-n">0</b></div>
+          <div class="krow" title="terminal 侧日志（无人机本地），基站看板仅在联调联看时可见；以「飞控回执」为准"><span>终端注入</span><b id="c2-inj" class="muted">—</b></div>
+          <div class="krow"><span>最近命令</span><b id="c2-last" class="mono muted">—</b></div>
+          <div class="krow"><span>飞控回执</span><b id="c2-ack" class="mono muted">—</b></div>
+          <div class="c2-alt"><span>目标高度</span><input id="c2-alt" type="number" value="2.5" step="0.5" min="0.5" max="30"> 米</div>
+          <div class="c2-btns">
+            <button class="c2b arm" data-a="arm">解锁<small>ARM · 400</small></button>
+            <button class="c2b" data-a="takeoff">起飞<small>TAKEOFF · 22</small></button>
+            <button class="c2b" data-a="land">降落<small>LAND · 21</small></button>
+            <button class="c2b danger" data-a="disarm">上锁<small>DISARM · 400</small></button>
+          </div>
+          <div class="c2-modes">
+            <button class="c2b mode" data-a="posctl">位置<small>POSCTL</small></button>
+            <button class="c2b mode" data-a="altctl">高度<small>ALTCTL</small></button>
+            <button class="c2b mode" data-a="loiter">悬停<small>LOITER</small></button>
+            <button class="c2b mode" data-a="rtl">返航<small>RTL</small></button>
+          </div>
+          <button class="c2b kill" data-a="kill" data-confirm="确认急停？电机将立即停转（仅仿真使用）">急停<small>KILL / FLIGHTTERMINATION · 185</small></button>
+          <div class="c2-msg" id="c2-msg">指令经 SM4-GCM 加密通道（gcs → 9602 → terminal → 飞控）真实下发，回执经加密遥测返回</div>
+        </div>
+        <script>
+        (function(){
+          var busy=false;
+          document.querySelectorAll('.c2b').forEach(function(b){
+            b.addEventListener('click', async function(){
+              if(busy) return;
+              var a=b.dataset.a;
+              if(b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+              var alt=parseFloat(document.getElementById('c2-alt').value)||2.5;
+              var msg=document.getElementById('c2-msg');
+              busy=true;
+              document.querySelectorAll('.c2b').forEach(function(x){x.disabled=true});
+              msg.className='c2-msg'; msg.textContent='SM4-GCM 加密下发中…';
+              try{
+                var r=await fetch('/api/c2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a,params:{alt:alt}})});
+                var j=await r.json();
+                if(j.ok){ msg.className='c2-msg ok'; msg.textContent='已下发 '+a+'（MAV_CMD '+j.mav_cmd+'）→ '+j.via+'，等待飞控 COMMAND_ACK…'; }
+                else{ msg.className='c2-msg bad'; msg.textContent='失败：'+(j.error||r.status); }
+              }catch(e){ msg.className='c2-msg bad'; msg.textContent='请求失败：'+e; }
+              finally{
+                document.querySelectorAll('.c2b').forEach(function(x){x.disabled=false});
+                setTimeout(function(){busy=false},900);
+              }
+            });
+          });
+        })();
+        </script>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>事件流</h2><span class="pill" id="ev-count">0 条</span></div>
+        <div class="log">
+          <div class="hd">tail 日志 / SSE <span class="muted" style="margin-left:auto" id="src"></span></div>
+          <div class="bd" id="ev"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel cloud-panel">
+      <div class="panel-head">
+        <h2>云端 · 解封回放</h2>
+        <span class="subtle" style="font-size:11px">链路② · 飞行器 → 不可信云 → 用户 · 云只见密文</span>
+      </div>
+      <div class="switch">
+      <div class="sw">
+        <button class="swb active" data-view="cloud">视频上云</button>
+        <button class="swb" data-view="user">用户回放</button>
+        <button class="swb" data-view="dec">解密数据</button>
+      </div>
+      <div class="view on" data-view="cloud">
+        <div class="grid k4 cloud-grid">
+          <div class="krow"><span>待上传文件</span><b id="c-file" class="muted">—</b></div>
+          <div class="krow"><span>明文大小</span><b id="c-plain" class="muted">—</b></div>
+          <div class="krow"><span>云端验签</span><b id="c-verify" class="muted">—</b></div>
+          <div class="krow"><span>云端存储</span><b id="c-store" class="muted">—</b></div>
+          <div class="krow span3"><span>SM3 摘要</span><b id="c-sm3" class="mono muted">—</b></div>
+        </div>
+        <div class="cloud-comp" title="混合加密三件套：SM2 封装会话密钥 + SM4-OFB 加密数据本体 + SM2 签名">
+          <div class="ccell"><span>SM2 封装密钥</span><b id="c-enc-key" class="muted">—</b></div>
+          <div class="ccell"><span>SM4-OFB 密文</span><b id="c-enc-ct" class="muted">—</b></div>
+          <div class="ccell"><span>SM2 签名</span><b id="c-enc-sig" class="muted">—</b></div>
+        </div>
+      </div>
+      <div class="view" data-view="user">
+        <div class="grid k3 cloud-grid">
+          <div class="krow"><span>云端密文清单</span><b id="u-list" class="mono muted">—</b></div>
+          <div class="krow"><span>解封写出</span><b id="u-out" class="muted">—</b></div>
+          <div class="krow"><span>逐字节一致</span><b id="u-same" class="muted">—</b></div>
+        </div>
+      </div>
+      <div class="view" data-view="dec">
+        <div id="dec-list" class="hexbox" style="max-height:none;height:auto;margin:0;min-height:120px">等待解密数据…</div>
+      </div>
+      </div>
+    </section>
+
+  </section>
+  </main>
+</div>
+
+<script src="/three.min.js"></script>
+<script src="/bg.js"></script>
+<script src="/hust-data.js"></script>
+<script src="/campus.js"></script>
+<script src="/app.js"></script>
+<script src="/track.js"></script>
+</body>
+</html>

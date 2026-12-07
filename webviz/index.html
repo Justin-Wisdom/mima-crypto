@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天穹 无人机模拟 · 数字孪生</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="three-background" aria-hidden="true"></canvas>
+
+<header class="titlebar">
+  <div class="titlebar-brand">
+    <span class="brand-mark">穹</span>
+    <span class="brand-title">天穹 · 无人机模拟</span>
+    <span class="brand-subtitle">SKYDOME · UAV SIMULATION · SITL</span>
+  </div>
+  <div class="titlebar-status">
+    <span class="pill ok">● LIVE</span>
+    <span id="clock" class="mono">--:--:--</span>
+  </div>
+</header>
+
+<div id="app-shell">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">A1</span>
+      <div>
+        <div class="logo-text">控制台</div>
+        <div class="logo-sub">无人机模拟 · 数字孪生</div>
+      </div>
+    </div>
+    <div class="sidebar-section-label">本机入口</div>
+    <div class="sidebar-foot">
+      <b>LINK · ONLINE</b>
+      PX4 SITL 数字孪生
+    </div>
+  </aside>
+
+  <main id="content">
+  <section id="flight" class="page-section active">
+
+    <div class="page-head">
+      <h1>无人机模拟 · 数字孪生</h1>
+      <div class="ph-status">
+        <span class="pill ok">SITL 在线</span>
+        <span id="fl-conn" class="st off">未连接</span>
+      </div>
+    </div>
+
+    <div class="dash-grid grid-flight">
+      <section class="panel">
+        <div class="panel-head"><h2>数字孪生</h2></div>
+        <div class="switch">
+          <div class="sw">
+            <button class="swb active" data-view="twin">3D 视图</button>
+            <button class="swb" data-view="map">飞行地图</button>
+          </div>
+
+          <div class="view on" data-view="twin">
+            <div class="view-tools">
+              <button class="btn sm" id="view-reset">跟随</button>
+              <button class="btn sm" id="view-campus">全景</button>
+              <button class="btn sm" id="view-top">俯视</button>
+              <select id="campus-place" aria-label="校园地标视角"><option value="">地标…</option></select>
+              <select id="campus-light" aria-label="校园光照氛围"><option value="morning">晨光</option><option value="warm">暖阳</option></select>
+            </div>
+            <div id="gl3d"></div>
+          </div>
+
+          <div class="view" data-view="map">
+            <div class="view-tools">
+              <button class="btn sm go" id="map-local">飞行区域</button>
+              <button class="btn sm" id="map-campus">主校区全图</button>
+            </div>
+            <div class="map-fit">
+              <canvas id="cvMap" width="1200" height="520"></canvas>
+              <div class="legend">
+                <span style="color:#19d3c5"><i style="background:#19d3c5"></i>航迹</span>
+                <span style="color:#38BDF8"><i style="background:#38BDF8"></i>当前</span>
+                <span style="color:#F5D547"><i style="background:#F5D547"></i>目标</span>
+                <span style="color:#7C93B0"><i style="background:#7C93B0"></i>起点</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>飞行面板</h2></div>
+        <div class="stack">
+          <div class="stack-block">
+            <div class="sub-head">HUD</div>
+            <div class="grid k3">
+              <div class="krow"><span>roll</span><b id="h-roll" class="mono">—</b></div>
+              <div class="krow"><span>pitch</span><b id="h-pitch" class="mono">—</b></div>
+              <div class="krow"><span>yaw</span><b id="h-yaw" class="mono">—</b></div>
+              <div class="krow"><span>高度</span><b id="h-alt" class="mono">—</b></div>
+              <div class="krow"><span>地速</span><b id="h-gs" class="mono">—</b></div>
+              <div class="krow"><span>电池</span><b id="h-bat" class="mono">—</b></div>
+              <div class="krow"><span>NED&nbsp;x/y</span><b id="h-ned" class="mono">—</b></div>
+              <div class="krow"><span>armed</span><b id="h-armed" class="mono">—</b></div>
+              <div class="krow"><span>模式</span><b id="h-mode" class="mono">—</b></div>
+            </div>
+          </div>
+
+          <div class="stack-block">
+            <div class="sub-head">控制</div>
+            <div class="view-tools">
+              <span class="pill" id="ctl-status">待命</span>
+            </div>
+            <div class="alt-setting">
+              <label for="ctl-alt">目标高度</label>
+              <input id="ctl-alt" type="number" value="2.5" step="0.5" min="0.5" max="30">
+              <span class="muted">米</span>
+            </div>
+            <div class="flight-actions">
+              <button class="btn go" data-act="arm">解锁<small>ARM</small></button>
+              <button class="btn" data-act="takeoff">起飞<small>TAKEOFF</small></button>
+              <button class="btn" data-act="land">降落<small>LAND</small></button>
+              <button class="btn warnbtn" data-act="disarm">上锁<small>DISARM</small></button>
+            </div>
+            <div class="mode-controls">
+              <button class="btn sm" data-mode="POSCTL" title="POSCTL">定点</button>
+              <button class="btn sm" data-mode="ALTCTL" title="ALTCTL">定高</button>
+              <button class="btn sm" data-mode="AUTO_LOITER" title="AUTO_LOITER">悬停</button>
+              <button class="btn sm" data-mode="AUTO_RTL" title="AUTO_RTL">返航</button>
+              <button class="btn sm" data-mode="AUTO_MISSION" title="AUTO_MISSION">任务</button>
+            </div>
+            <div id="px4-message" class="muted" role="status" style="margin-top:10px">—</div>
+          </div>
+
+          <div class="stack-block">
+            <div class="sub-head">手柄</div>
+            <div class="controller">
+              <div class="controller-head"><strong>喻园飞行台 · A1</strong></div>
+              <div class="stick-pair">
+                <div class="stick-zone"><span>高度 / 航向</span><div class="dpad">
+                  <span></span><button class="btn" data-pilot="up"><b>↑</b>上升</button><span></span>
+                  <button class="btn" data-pilot="turn_left"><b>↶</b>左转</button><div class="stick-hub">YAW</div><button class="btn" data-pilot="turn_right"><b>↷</b>右转</button>
+                  <span></span><button class="btn" data-pilot="down"><b>↓</b>下降</button><span></span>
+                </div></div>
+                <div class="stick-zone"><span>前后 / 横移</span><div class="dpad">
+                  <span></span><button class="btn" data-pilot="forward"><b>▲</b>前进</button><span></span>
+                  <button class="btn" data-pilot="strafe_left"><b>◀</b>左移</button><div class="stick-hub">MOVE</div><button class="btn" data-pilot="strafe_right"><b>▶</b>右移</button>
+                  <span></span><button class="btn" data-pilot="backward"><b>▼</b>后退</button><span></span>
+                </div></div>
+              </div>
+              <div class="controller-foot">
+                <label for="pilot-speed" style="font-size:11px">定速</label>
+                <input id="pilot-speed" type="range" min="0.5" max="4" step="0.5" value="1.5" disabled>
+                <output id="pilot-speed-value">1.5</output>
+                <button class="btn sm" id="pilot-boost" aria-pressed="false" disabled>极速</button>
+                <button class="btn sm go" id="pilot-hold">悬停</button>
+              </div>
+              <div class="speed-mode" role="group" aria-label="速度模式" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
+                <span class="muted" style="font-size:11px">速度模式</span>
+                <button class="btn sm selected" id="mode-manual" data-speedmode="manual" aria-pressed="true">手动</button>
+                <button class="btn sm" id="mode-auto" data-speedmode="auto" aria-pressed="false">自动</button>
+                <button class="btn sm go" id="speed-apply">确定</button>
+                <span id="pilot-mode-note" class="muted" style="font-size:11px">手动 · 飞控默认</span>
+              </div>
+              <div id="pilot-limit" class="muted" style="font-size:11px;margin-top:8px">—</div>
+              <div id="pilot-actual" class="warn" style="font-size:11.5px;margin-top:6px">目标 1.5 · 实测 —</div>
+              <div id="pilot-readout" role="status">—</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </section>
+  </main>
+</div>
+
+<script src="/three.min.js"></script>
+<script src="/bg.js"></script>
+<script src="/hust-data.js"></script>
+<script src="/campus.js"></script>
+<script src="/app.js"></script>
+<script src="/flight.js"></script>
+</body>
+</html>

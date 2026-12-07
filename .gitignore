@@ -1,0 +1,8 @@
+target/
+.env
+.env.*
+*.hex
+*.pem
+*.key
+*.mp4
+webviz/logs/

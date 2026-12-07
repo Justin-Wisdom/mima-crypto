@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天穹 实时监控 · 全事件流</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="three-background" aria-hidden="true"></canvas>
+
+<header class="titlebar">
+  <div class="titlebar-brand">
+    <span class="brand-mark">穹</span>
+    <span class="brand-title">天穹 · 低空加密数据链</span>
+    <span class="brand-subtitle">SKYDOME · LIVE MONITOR · ALL EVENT STREAM</span>
+  </div>
+  <div class="titlebar-status">
+    <span class="pill ok">● LIVE</span>
+    <span id="clock" class="mono">--:--:--</span>
+  </div>
+</header>
+
+<div id="app-shell">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">A1</span>
+      <div>
+        <div class="logo-text">控制台</div>
+        <div class="logo-sub">加密链路 · 数字孪生</div>
+      </div>
+    </div>
+    <div class="sidebar-section-label">页面</div>
+    <nav class="sidebar-nav">
+      <a href="/gcs.html"><span class="nav-icon">◈</span>地面基站</a>
+      <a class="active" href="/monitor.html"><span class="nav-icon">≋</span>实时监控</a>
+      <a href="/bench.html"><span class="nav-icon">◬</span>基准数据</a>
+    </nav>
+    <div class="sidebar-section-label">本机服务端口</div>
+    <div class="port-list">
+      <div class="port"><b>UDP 9600</b><span>遥测解密监听</span></div>
+      <div class="port"><b>TCP 9601</b><span>SM2 双向认证</span></div>
+      <div class="port"><b>UDP 14550</b><span>QGC 命令入口</span></div>
+      <div class="port"><b>UDP 9602</b><span>C2 加密下发 →</span></div>
+    </div>
+    <div class="sidebar-foot">
+      <b>LINK · ONLINE</b>
+      树莓派加密链路
+    </div>
+  </aside>
+
+  <main id="content">
+  <section class="page-section active">
+
+    <div class="page-head">
+      <h1>实时监控 · 全事件流</h1>
+      <div class="ph-status">
+        <span class="st on" id="st-tel">实时</span>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="lbl">地面站已解密</div><b id="tel-n">0</b></div>
+      <div class="stat"><div class="lbl">非法报文被拒绝</div><b id="tel-rej" class="ok">0</b></div>
+      <div class="stat"><div class="lbl">攻击拦截</div><b><span id="atk-n">0</span> / 3</b></div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head"><h2>全事件流</h2><span class="pill" id="ev-count">0 条</span></div>
+      <div class="log fill">
+        <div class="hd">tail 日志 / SSE <span class="muted" style="margin-left:auto" id="src"></span></div>
+        <div class="bd" id="ev"></div>
+      </div>
+    </section>
+
+  </section>
+  </main>
+</div>
+
+<script src="/three.min.js"></script>
+<script src="/bg.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[package]
+name = "cloud"
+version = "0.1.0"
+edition = "2021"
+description = "Untrusted cloud storage simulator + user query endpoint (link2)"
+
+[dependencies]
+protocol = { path = "../protocol" }
+sm2 = { path = "../sm2" }
+sm3 = { path = "../sm3" }
+sm4 = { path = "../sm4" }
+hex = { workspace = true }

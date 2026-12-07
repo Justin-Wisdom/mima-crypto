@@ -1,0 +1,19 @@
+[package]
+name = "sm3"
+version = "0.1.0"
+edition = "2021"
+description = "SM3 cryptographic hash (GB/T 32905-2016)"
+
+[dependencies]
+libloading = { version = "0.8", optional = true }
+
+[features]
+gmssl-bench = ["dep:libloading"]
+
+[dev-dependencies]
+hex = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "sm3_bench"
+harness = false

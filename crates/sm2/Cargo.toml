@@ -1,0 +1,23 @@
+[package]
+name = "sm2"
+version = "0.1.0"
+edition = "2021"
+description = "SM2 elliptic curve public-key cryptography (GB/T 32918)"
+
+[dependencies]
+zeroize = { workspace = true }
+subtle = { workspace = true }
+sm3 = { path = "../sm3" }
+getrandom = "0.2"
+libloading = { version = "0.8", optional = true }
+
+[features]
+gmssl-bench = ["dep:libloading"]
+
+[dev-dependencies]
+hex = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "sm2_bench"
+harness = false

@@ -1,0 +1,12 @@
+[package]
+name = "keymgmt"
+version = "0.1.0"
+edition = "2021"
+description = "Key lifecycle management: hierarchy, KDF, secure storage, rotation"
+
+[dependencies]
+zeroize = { workspace = true }
+subtle = { workspace = true }
+sm3 = { path = "../sm3" }
+sm4 = { path = "../sm4" }
+getrandom = "0.2"

@@ -1,0 +1,25 @@
+[package]
+name = "sm4"
+version = "0.1.0"
+edition = "2021"
+description = "SM4 block cipher (GB/T 32907-2016) + OFB/GCM modes"
+
+[dependencies]
+zeroize = { workspace = true }
+subtle = { workspace = true }
+libloading = { version = "0.8", optional = true }
+
+[features]
+gmssl-bench = ["dep:libloading"]
+
+[dev-dependencies]
+hex = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "sm4_bench"
+harness = false
+
+[[example]]
+name = "gcm_compare"
+required-features = ["gmssl-bench"]

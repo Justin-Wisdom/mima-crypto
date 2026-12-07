@@ -1,0 +1,21 @@
+[package]
+name = "protocol"
+version = "0.1.0"
+edition = "2021"
+description = "Secure channels: link1 (UAV<->GCS) and link2 (UAV->cloud->user hybrid encryption)"
+
+[dependencies]
+sm2 = { path = "../sm2" }
+sm3 = { path = "../sm3" }
+sm4 = { path = "../sm4" }
+keymgmt = { path = "../keymgmt" }
+zeroize = { workspace = true }
+subtle = { workspace = true }
+
+[dev-dependencies]
+hex = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "link1_bench"
+harness = false
